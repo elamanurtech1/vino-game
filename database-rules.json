@@ -1,0 +1,8 @@
+{"rules":{"games":{"$code":{
+  ".read":"auth != null",
+  "hostId":{".write":"auth != null && !data.exists() && newData.val() === auth.uid"},
+  "calledNumbers":{".write":"root.child('games/'+$code+'/hostId').val() === auth.uid"},
+  "players":{"$uid":{".write":"auth != null && auth.uid === $uid && root.child('games/'+$code+'/hostId').exists()",".validate":"newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('ticket').isNumber()"}},
+  "claims":{"$id":{
+    ".write":"auth != null && (root.child('games/'+$code+'/hostId').val() === auth.uid || (!data.exists() && $id.beginsWith(auth.uid) && newData.child('uid').val() === auth.uid && newData.child('status').val() === 'pending'))"}}
+}}}}
