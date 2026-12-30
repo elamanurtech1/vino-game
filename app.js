@@ -11,7 +11,12 @@ const app=initializeApp({
 });
 const db=getDatabase(app),$=i=>document.getElementById(i);
 const PRIZES=['Early five','Top line','Middle line','Bottom line','Full house'];
-let uid,code,room={},called=[],stopListening,timer,busy=false;
+let uid,code,room={},called=[],stopListening,timer,busy=false,follow=false,joining=false;
+const seen=new Set();
+const pop=document.createElement('div');
+pop.style.cssText='position:fixed;inset:0;z-index:9;background:#8e1763;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px';
+pop.innerHTML='<div style="font-size:5rem">🏆</div><div style="font-size:1.6rem"></div><div style="font-size:3rem;font-weight:800;overflow-wrap:anywhere;margin:16px 0"></div><button style="background:#ffc53d;color:#2a1030;font-size:1.4rem;padding:14px 48px">OK</button>';
+document.body.append(pop);
 const say=m=>$('msg').textContent=m;
 const at=p=>ref(db,'games/'+code+(p?'/'+p:''));
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
@@ -46,10 +51,38 @@ async function enter(host){
     const old=snap.val().players?.[uid];
     await set(at('players/'+uid),{name,ticket:old?.ticket||1+Math.floor(Math.random()*9999)});
     $('lobby').hidden=true;$('game').hidden=false;say('');
+    stopListening?.();room={};
     stopListening=onValue(at(),s=>{room=s.val()||{};draw()},()=>say('Connection lost.'));
   }catch(e){say('Could not connect: '+e.message)}
 }
 
+async function newGame(){
+  const old=code;stopAuto();
+  await enter(true);
+  if(code!=old)await set(ref(db,'games/'+old+'/claims/next'),{nextCode:code}).catch(e=>say(e.message));
+}
+function announce(){
+  const next=room.claims?.next?.nextCode;
+  if(follow&&next&&!joining){follow=false;joining=true;$('code').value=next;enter(false).finally(()=>joining=false);return}
+  if(pop.style.display!='none')return;
+  const win=Object.entries(room.claims||{}).find(([id,c])=>c.status=='won'&&!seen.has(code+id));
+  if(!win)return;
+  const [id,c]=win,name=room.players?.[c.uid]?.name||'Winner';
+  pop.children[1].textContent=PRIZES[c.prize]+' winner';
+  pop.children[2].textContent=name;
+  pop.style.display='flex';
+  speechSynthesis?.speak(new SpeechSynthesisUtterance('Congratulations '+name+'. '+PRIZES[c.prize]));
+  if(c.prize==4)stopAuto();
+  pop.lastChild.onclick=()=>{
+    seen.add(code+id);pop.style.display='none';
+    if(c.prize==4){
+      const waiting=Object.values(room.claims).some(x=>x.prize==4&&x.status=='pending');
+      if(room.hostId!=uid)follow=true;
+      else if(!waiting&&!room.claims.next){newGame();return}
+    }
+    announce();
+  };
+}
 function draw(){
   const host=room.hostId==uid,me=room.players?.[uid];
   called=Object.values(room.calledNumbers||{});
@@ -80,6 +113,7 @@ function draw(){
     }
     return row;
   }));
+  announce();
 }
 
 function stopAuto(){clearInterval(timer);timer=null;$('auto').textContent='Auto call'}
@@ -98,7 +132,7 @@ $('create').onclick=()=>enter(true);
 $('join').onclick=()=>enter(false);
 $('next').onclick=call;
 $('auto').onclick=()=>{if(timer)return stopAuto();$('auto').textContent='Pause';call();timer=setInterval(call,6000)};
-$('leave').onclick=()=>{stopAuto();stopListening?.();$('game').hidden=true;$('lobby').hidden=false};
+$('leave').onclick=()=>{stopAuto();follow=false;stopListening?.();$('game').hidden=true;$('lobby').hidden=false};
 
 signInAnonymously(getAuth(app))
   .then(c=>{uid=c.user.uid;$('create').disabled=$('join').disabled=false;say('Ready')})
