@@ -14,6 +14,13 @@ const PRIZES=['Early five','Top line','Middle line','Bottom line','Full house'];
 let uid,code,room={},called=[],stopListening,timer,busy=false,follow=false,joining=false;
 const seen=new Set();
 const COINS=[10,20,20,20,50];
+const read=(k,d)=>JSON.parse(localStorage.getItem(k))??d;
+const balance=()=>Object.values(read('wallet2',{})).reduce((a,b)=>a+b,0)-read('spent',0);
+function buy(item,price){
+  if(balance()<price)return;
+  localStorage.setItem('spent',read('spent',0)+price);
+  localStorage.setItem('owned',JSON.stringify([...read('owned',[]),item]));
+}
 let endPresence;
 function offline(){endPresence?.();endPresence=null}
 function online(){
@@ -51,6 +58,7 @@ function valid(n,p){
 async function enter(host){
   const name=$('name').value.trim();
   if(!name)return say('Enter your name.');
+  stopListening?.();stopListening=null;offline();room={};
   code=host?String(Math.floor(100000+Math.random()*900000)):$('code').value.trim();
   if(!/^\d{6}$/.test(code))return say('Enter the 6-digit game code.');
   try{
@@ -62,7 +70,6 @@ async function enter(host){
     $('lobby').hidden=true;$('game').hidden=false;say('');
     localStorage.setItem('name',name);
     online();
-    stopListening?.();room={};
     stopListening=onValue(at(),s=>{room=s.val()||{};draw()},()=>say('Connection lost.'));
   }catch(e){say('Could not connect: '+e.message)}
 }
@@ -72,9 +79,19 @@ async function newGame(){
   await enter(true);
   if(code!=old)await set(ref(db,'games/'+old+'/claims/next'),{nextCode:code}).catch(e=>say(e.message));
 }
+function askNext(next){
+  const box=el('div','');
+  box.style.cssText='position:fixed;inset:0;z-index:10;background:#8e1763;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:20px';
+  const yes=el('button','Join new game'),no=el('button','Exit');
+  yes.style.cssText=no.style.cssText='background:#ffc53d;color:#2a1030;font-size:1.3rem;min-width:220px';
+  yes.onclick=()=>{box.remove();joining=false;$('code').value=next;enter(false)};
+  no.onclick=()=>{box.remove();joining=false;$('leave').click()};
+  box.append(el('h2','Game over. A new game is ready.'),yes,no);
+  document.body.append(box);
+}
 function announce(){
   const next=room.claims?.next?.nextCode;
-  if(follow&&next&&!joining){follow=false;joining=true;$('code').value=next;enter(false).finally(()=>joining=false);return}
+  if(follow&&next&&!joining){follow=false;joining=true;askNext(next);return}
   if(pop.style.display!='none')return;
   const win=Object.entries(room.claims||{}).find(([id,c])=>c.status=='won'&&!seen.has(code+id));
   if(!win)return;
@@ -113,21 +130,23 @@ function reactions(){
   }
 }
 function extras(me){
-  const coins=me?.coins||0,row=()=>el('div','','row');
-  const a=row(),b=row();
-  a.append(...STICKERS.map(([e,need])=>{
-    const x=el('button',coins>=need?e:'🔒'+need);x.disabled=coins<need;
-    x.onclick=()=>{if(Date.now()-lastSent<3000)return;lastSent=Date.now();set(at('players/'+uid+'/react'),{e,t:lastSent}).catch(()=>{})};
+  const host=room.hostId==uid,owned=read('owned',[]),coins=balance();
+  const has=(item,price)=>!price||owned.includes(item);
+  const a=el('div','','row'),b=el('div','','row');
+  const shop=(item,price,label,use)=>{
+    const mine=has(item,price),x=el('button',mine?label:label+' 🔒'+price);
+    x.disabled=!mine&&(host||coins<price);
+    x.onclick=()=>{if(mine)return use();buy(item,price);draw()};
     return x;
-  }));
-  const picked=+localStorage.getItem('theme')||0,use=THEMES[picked]&&coins>=THEMES[picked][1]?picked:0;
+  };
+  a.append(...STICKERS.map(([e,price])=>shop(e,price,e,()=>{
+    if(Date.now()-lastSent<3000)return;lastSent=Date.now();
+    set(at('players/'+uid+'/react'),{e,t:lastSent}).catch(()=>{});
+  })));
+  const picked=+localStorage.getItem('theme')||0,use=THEMES[picked]&&has(THEMES[picked][0],THEMES[picked][1])?picked:0;
   $('ticket').style.background=THEMES[use][2];
-  if(room.hostId!=uid)b.append(...THEMES.map(([n,need],i)=>{
-    const x=el('button',coins>=need?(i==use?'✓ ':'')+n:'🔒 '+n+' '+need);x.disabled=coins<need;
-    x.onclick=()=>{localStorage.setItem('theme',i);draw()};
-    return x;
-  }));
-  fun.replaceChildren(el('h3','Stickers'),a,b);
+  if(!host)b.append(...THEMES.map(([n,price],i)=>shop(n,price,(i==use?'✓ ':'')+n,()=>{localStorage.setItem('theme',i);draw()})));
+  fun.replaceChildren(el('h3',host?'Stickers':'Stickers and tickets (your coins: '+coins+')'),a,b);
 }
 function draw(){
   const host=room.hostId==uid,me=room.players?.[uid];
@@ -137,10 +156,10 @@ function draw(){
   $('ctl').hidden=!host;$('mine').hidden=host;
   [...$('board').children].forEach((s,i)=>s.className=called.includes(i+1)?'on':'');
   if(me&&!host){
-    const wallet=JSON.parse(localStorage.getItem('wallet')||'{}');
+    const wallet=JSON.parse(localStorage.getItem('wallet2')||'{}');
     for(const [id,c] of Object.entries(room.claims||{}))if(c.uid==uid&&c.status=='won')wallet[code+id]=COINS[c.prize];
-    localStorage.setItem('wallet',JSON.stringify(wallet));
-    const total=Object.values(wallet).reduce((a,b)=>a+b,0);
+    localStorage.setItem('wallet2',JSON.stringify(wallet));
+    const total=balance();
     if((me.coins||0)!=total)set(at('players/'+uid+'/coins'),total).catch(()=>{});
   }
   const live=Object.entries(room.players||{}).filter(([k,p])=>k!=room.hostId&&p.online);
