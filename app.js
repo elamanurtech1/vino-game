@@ -202,7 +202,7 @@ function draw(){
     }));
     $('prizes').replaceChildren(...PRIZES.map((p,i)=>{
       const b=el('button','Claim '+p);b.disabled=ended(room)||!!room.claims?.[uid+'_'+i]||Object.values(room.claims||{}).some(c=>c.prize==i&&c.status=='won'&&c.at<called.length);
-      b.onclick=()=>set(at('claims/'+uid+'_'+i),{uid,prize:i,status:'pending',at:called.length}).then(()=>say('')).catch(e=>say(e.message));
+      b.onclick=()=>!valid(me.ticket,i,called)?alert(PRIZES[i]+' is not complete. False claim blocked.'):set(at('claims/'+uid+'_'+i),{uid,prize:i,status:'pending',at:called.length}).then(()=>say('')).catch(e=>say(e.message));
       return b;
     }));
   }
@@ -245,6 +245,7 @@ $('next').onclick=call;
 $('auto').onclick=()=>{if(timer)return stopAuto();$('auto').textContent='Pause';call();timer=setInterval(call,6000)};
 $('leave').onclick=()=>{stopAuto();follow=false;offline();stopListening?.();$('game').hidden=true;$('lobby').hidden=false};
 
+document.querySelector('h1').textContent+=' v2';
 let taps=0;
 document.querySelector('h1').onclick=()=>{
   if(!uid||++taps<5)return;
