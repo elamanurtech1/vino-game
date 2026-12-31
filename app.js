@@ -276,13 +276,15 @@ $('next').onclick=call;
 $('auto').onclick=()=>{if(timer)return stopAuto();$('auto').textContent='Pause';call();timer=setInterval(call,6000)};
 $('leave').onclick=()=>{stopAuto();clearTimeout(starting);starting=null;follow=false;offline();stopListening?.();$('game').hidden=true;$('lobby').hidden=false};
 
-document.querySelector('h1').textContent+=' v5';
+document.querySelector('h1').textContent+=' v6';
 const support=el('div',''),qrImg=el('img','');
 qrImg.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUgAAAFICAAAAAAXfzjvAAAEDElEQVR42u3dy27bMBAFUKnI//+yusjOkDwPDpG0PnfX2pbjAxK4kETxvA6ZyB8EIEGCFJAgQYIUkCBBCkiQIEEKSJAgQQpIkCAFJEiQIAUkSJAgBeRvyVf0hrN54Ovl89ficZ+O9/TvY+h7n45jRJraIEEKSJAg9ciZHnUEPS77/1H/iz6X/Xu7v8eINLVBghSQIEFKrUdGvWp13Xe2H3Z75rX59xiRpjZIkAISJEg9cjbd85DR567i60akqQ1SQIIEKSD/rR6Z7Y+v/e/1/dnPRf3ViDS1QQpIkCBBys/0yF3Xr7vXo7v3X073SyMSJEiQAhIkSD3yfW9bTXa9THV9dvX+ytOINLVBCkiQIEHK1h65+3pwdl111PvOoK/u/j1GJEiQIAUkSJB6ZK6PPb1ePR/YXS9T/d6pdeBGpKkNEqSABAlSvmtS1I+69xdm+1f1Ovdqn6w+H/0yIk1tkCAFJEiQcpfxdTbV84jV85jjRTromUakqQ0SpIAECVLua1R1X5fVfW2ejrdrv8Pu+6q/24g0tUGCFJAgQX5YyvdHdvc9jJ7/mO111f0Oz+HjGZGmNkiQAhIkSPmuWVPnI6P7Dav3YXbXVWf3wZne98aIBAkSpIAECVKPfN8Dq9eXs/tad9fZrPbR7r7cRqSpDRKkgAQJ8sPT3hcxe79jtjdmX7+Gjvv0futsTG2QAhIkSJCSyjl1/Xi1b1avN1fv25x6rpARaWqDBCkgQYKUWo+s7l8Yfb57v+Tquu6j+Pe6rm1qgwQpIEGClNukr2tXrydHfbN6HnJqv5rp9TVGJEiQIAUkSJB6ZK93TZ83rN6XWN0Xcer8oxFpaoMEKSBBgtQjZ5JdX7Mr0XnNbk91f6SpDRKkgAQJUu5r0ur+2kfQs1b3sZ7aR2f6/k0j0tQGCVJAggSpRxY/UOxj2V622lerfTL6/+r3GZGmNkiQAhIkSD2yeaDFvhb1t+x5zWxv7PZQI9LUBglSQIIEKcdxFNbZdPtk9jjV/RSrzz3v/h3OR5raIEEKSJAg5b5WXbu/IOhr3XU4u58z7vmRpjZIAQkSJEh5m/HzkU+9rfv8yennAXXPlxqRpjZIkAISJEip9cinHpjtndXzhN3r4dnzh9XXPffH1AYJUkCCBClrPTLqdavP0+nub7O6HqfbX41IUxskSAEJEqQeuTfd68tT5zGr18u7+9oYkaY2SJACEiRIPXJvn+z2wCPZ+7I9dKo/GpGmNkiQAhIkSD2y1werWd2fJnvcc/PvMCJNbZAgBSRIkHrkbJ/L9sbqupjuecfoeFGvtM7G1AYJUkCCBCn3NeliYESCBCkgQYIEKSBBghSQIEGCFJAgQYIUkCBBCkiQIEEKSJAgQQpIkP9X/gJWb/OpqjieYwAAAABJRU5ErkJggg==';
 qrImg.alt='UPI QR code';qrImg.style.cssText='display:none;width:240px;max-width:100%;margin:10px auto';
 const show_qr=el('button','Support the app (optional)');
 show_qr.onclick=()=>qrImg.style.display=qrImg.style.display=='none'?'block':'none';
-support.append(show_qr,qrImg,el('p','Scan with any UPI app. Voluntary only: no coins, tickets or game advantage.'));
+qrImg.onclick=()=>location.href='upi://pay?pa=vsvs1990-2@okhdfcbank&pn=Vinoth%20Settu&cu=INR';
+qrImg.style.cursor='pointer';
+support.append(show_qr,qrImg,el('p','Tap the QR code to open your UPI app, or scan it from another phone. Voluntary only: no coins, tickets or game advantage.'));
 document.querySelector('main').append(support);
 let taps=0;
 document.querySelector('h1').onclick=()=>{
