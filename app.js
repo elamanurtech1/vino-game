@@ -218,8 +218,16 @@ $('next').onclick=call;
 $('auto').onclick=()=>{if(timer)return stopAuto();$('auto').textContent='Pause';call();timer=setInterval(call,6000)};
 $('leave').onclick=()=>{stopAuto();follow=false;offline();stopListening?.();$('game').hidden=true;$('lobby').hidden=false};
 
+let taps=0;
+document.querySelector('h1').onclick=()=>{
+  if(!uid||++taps<5)return;
+  taps=0;say('Your ID: '+uid+' (copied)');
+  navigator.clipboard?.writeText(uid).catch(()=>{});
+};
+$('create').hidden=true;
 signInAnonymously(getAuth(app))
   .then(c=>{uid=c.user.uid;$('create').disabled=$('join').disabled=false;say('Ready');
+    get(ref(db,'admins/'+uid)).then(a=>{if(a.val()===true&&!new URLSearchParams(location.search).get('code'))$('create').hidden=false}).catch(()=>{});
     const invited=new URLSearchParams(location.search).get('code');
     if(invited){$('code').value=invited;$('create').hidden=true;if($('name').value)enter(false);else say('Enter your name and tap Join game')}
   })
