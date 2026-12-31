@@ -148,7 +148,13 @@ function show(s,name){
   }else if(s=='⚔️'){
     for(const d of [-1,1])fly('🗡️','42%','40%',[0,1,2,3,4,5,6].map(i=>({transform:P+'translate3d('+d*(i%2?5:30)+'vw,'+(i%2?-6:6)+'vh,'+(i%2?120:-80)+'px) rotateY('+d*i*180+'deg) rotateZ('+d*i*60+'deg)'})),3000);
     fly('⚔️ '+name,'25%','60%',[{transform:P+'rotateY(0deg)'},{transform:P+'rotateY(720deg)',opacity:0}],3000);
-  }else float(s+' '+name);
+  }else{
+    const M={'😀':i=>[0,30-i*12,0,i*90,0,1],'👏':i=>[(i%2?-8:8),0,i%2?150:-100,i*60,0,i%2?1.6:.8],'😂':i=>[0,-i*3,60,0,i%2?35:-35,1.3],
+      '🔥':i=>[i%2?4:-4,20-i*10,i*40,i*45,0,.6+i*.3],'🎉':i=>[0,-i*6,i*60,i*120,i*120,.5+i*.35],'😎':i=>[-45+i*18,0,i%3*90,i*72,0,1.3],
+      '🚀':i=>[-30+i*12,45-i*18,-300+i*120,0,45,1],'👑':i=>[0,-55+i*11,80,i*144,0,1.8]};
+    const f=M[s]||M['😀'],frames=[0,1,2,3,4,5].map(i=>{const [x,y,z,ry,rz,k]=f(i);return{transform:P+'translate3d('+x+'vw,'+y+'vh,'+z+'px) rotateY('+ry+'deg) rotateZ('+rz+'deg) scale('+k+')',opacity:i==5?0:1}});
+    fly(s,'40%','45%',frames,2600);fly(name,'40%','65%',[{opacity:1},{opacity:0}],2600);
+  }
 }
 function reactions(){
   const first=shownCode!=code;shownCode=code;
@@ -175,7 +181,31 @@ function extras(me){
   const picked=+localStorage.getItem('theme')||0,use=THEMES[picked]&&has(THEMES[picked][0],THEMES[picked][1])?picked:0;
   $('ticket').style.background=THEMES[use][2];
   if(!host)b.append(...THEMES.map(([n,price],i)=>shop(n,price,(i==use?'✓ ':'')+n,()=>{localStorage.setItem('theme',i);draw()})));
+  if(!host){
+    const x=el('button','Change ticket (500 coins)');x.disabled=coins<500||called.length>0;
+    x.onclick=async()=>{
+      if(called.length||balance()<500||!confirm('Use 500 coins for a new ticket?'))return;
+      try{await set(at('players/'+uid+'/ticket'),1+Math.floor(Math.random()*9999))}catch(e){return say(e.message)}
+      localStorage.setItem('spent',read('spent',0)+500);localStorage.removeItem('marks-'+code);draw();
+    };
+    b.append(x);
+  }
+  if(!host){
+    const day='daily-'+new Date().toLocaleDateString('en-CA'),taken=day in read('wallet2',{});
+    const d=el('button',taken?'Daily bonus taken ✓':'🎁 Get daily bonus (+20)');d.disabled=taken;
+    d.onclick=()=>{const w=read('wallet2',{});if(day in w)return;w[day]=20;localStorage.setItem('wallet2',JSON.stringify(w));draw()};
+    b.prepend(d);
+  }
   fun.replaceChildren(el('h3',host?'Stickers':'Stickers and tickets (your coins: '+coins+')'),a,b);
+}
+let starting=null,startCode;
+const joined=()=>Object.entries(room.players||{}).filter(([k,p])=>k!=room.hostId&&p.online).length;
+const ready=()=>room.hostId==uid&&!called.length&&!ended(room)&&joined()>=2;
+function autoStart(){
+  if(startCode!=code||!ready()){clearTimeout(starting);starting=null}
+  if(starting||timer||!ready())return;
+  startCode=code;say('Game starts automatically in 30 seconds');
+  starting=setTimeout(()=>{starting=null;if(startCode==code&&ready()&&!timer){say('');$('auto').click()}},30000);
 }
 function draw(){
   const host=room.hostId==uid,me=room.players?.[uid];
@@ -215,6 +245,7 @@ function draw(){
   reactions();
   announce();
   setTimeout(judge);
+  autoStart();
 }
 
 function stopAuto(){clearInterval(timer);timer=null;$('auto').textContent='Auto call'}
@@ -243,9 +274,16 @@ $('create').onclick=()=>enter(true);
 $('join').onclick=()=>enter(false);
 $('next').onclick=call;
 $('auto').onclick=()=>{if(timer)return stopAuto();$('auto').textContent='Pause';call();timer=setInterval(call,6000)};
-$('leave').onclick=()=>{stopAuto();follow=false;offline();stopListening?.();$('game').hidden=true;$('lobby').hidden=false};
+$('leave').onclick=()=>{stopAuto();clearTimeout(starting);starting=null;follow=false;offline();stopListening?.();$('game').hidden=true;$('lobby').hidden=false};
 
-document.querySelector('h1').textContent+=' v2';
+document.querySelector('h1').textContent+=' v5';
+const support=el('div',''),qrImg=el('img','');
+qrImg.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUgAAAFICAAAAAAXfzjvAAAEDElEQVR42u3dy27bMBAFUKnI//+yusjOkDwPDpG0PnfX2pbjAxK4kETxvA6ZyB8EIEGCFJAgQYIUkCBBCkiQIEEKSJAgQQpIkCAFJEiQIAUkSJAgBeRvyVf0hrN54Ovl89ficZ+O9/TvY+h7n45jRJraIEEKSJAg9ciZHnUEPS77/1H/iz6X/Xu7v8eINLVBghSQIEFKrUdGvWp13Xe2H3Z75rX59xiRpjZIkAISJEg9cjbd85DR567i60akqQ1SQIIEKSD/rR6Z7Y+v/e/1/dnPRf3ViDS1QQpIkCBBys/0yF3Xr7vXo7v3X073SyMSJEiQAhIkSD3yfW9bTXa9THV9dvX+ytOINLVBCkiQIEHK1h65+3pwdl111PvOoK/u/j1GJEiQIAUkSJB6ZK6PPb1ePR/YXS9T/d6pdeBGpKkNEqSABAlSvmtS1I+69xdm+1f1Ovdqn6w+H/0yIk1tkCAFJEiQcpfxdTbV84jV85jjRTromUakqQ0SpIAECVLua1R1X5fVfW2ejrdrv8Pu+6q/24g0tUGCFJAgQX5YyvdHdvc9jJ7/mO111f0Oz+HjGZGmNkiQAhIkSPmuWVPnI6P7Dav3YXbXVWf3wZne98aIBAkSpIAECVKPfN8Dq9eXs/tad9fZrPbR7r7cRqSpDRKkgAQJ8sPT3hcxe79jtjdmX7+Gjvv0futsTG2QAhIkSJCSyjl1/Xi1b1avN1fv25x6rpARaWqDBCkgQYKUWo+s7l8Yfb57v+Tquu6j+Pe6rm1qgwQpIEGClNukr2tXrydHfbN6HnJqv5rp9TVGJEiQIAUkSJB6ZK93TZ83rN6XWN0Xcer8oxFpaoMEKSBBgtQjZ5JdX7Mr0XnNbk91f6SpDRKkgAQJUu5r0ur+2kfQs1b3sZ7aR2f6/k0j0tQGCVJAggSpRxY/UOxj2V622lerfTL6/+r3GZGmNkiQAhIkSD2yeaDFvhb1t+x5zWxv7PZQI9LUBglSQIIEKcdxFNbZdPtk9jjV/RSrzz3v/h3OR5raIEEKSJAg5b5WXbu/IOhr3XU4u58z7vmRpjZIAQkSJEh5m/HzkU+9rfv8yennAXXPlxqRpjZIkAISJEip9cinHpjtndXzhN3r4dnzh9XXPffH1AYJUkCCBClrPTLqdavP0+nub7O6HqfbX41IUxskSAEJEqQeuTfd68tT5zGr18u7+9oYkaY2SJACEiRIPXJvn+z2wCPZ+7I9dKo/GpGmNkiQAhIkSD2y1werWd2fJnvcc/PvMCJNbZAgBSRIkHrkbJ/L9sbqupjuecfoeFGvtM7G1AYJUkCCBCn3NeliYESCBCkgQYIEKSBBghSQIEGCFJAgQYIUkCBBCkiQIEEKSJAgQQpIkP9X/gJWb/OpqjieYwAAAABJRU5ErkJggg==';
+qrImg.alt='UPI QR code';qrImg.style.cssText='display:none;width:240px;max-width:100%;margin:10px auto';
+const show_qr=el('button','Support the app (optional)');
+show_qr.onclick=()=>qrImg.style.display=qrImg.style.display=='none'?'block':'none';
+support.append(show_qr,qrImg,el('p','Scan with any UPI app. Voluntary only: no coins, tickets or game advantage.'));
+document.querySelector('main').append(support);
 let taps=0;
 document.querySelector('h1').onclick=()=>{
   if(!uid||++taps<5)return;
