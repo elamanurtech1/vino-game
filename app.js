@@ -49,7 +49,19 @@ function ticket(n){
   }
   return t;
 }
-function valid(n,p){
+const ended=g=>Object.values(g?.claims||{}).some(c=>c.prize==4&&c.status=='won');
+const judged=new Set();
+function judge(){
+  if(room.hostId!=uid)return;
+  for(const [id,c] of Object.entries(room.claims||{})){
+    const p=room.players?.[c.uid];
+    if(!p||c.status!='pending'||judged.has(code+id))continue;
+    judged.add(code+id);
+    const late=Object.values(room.claims).some(x=>x.prize==c.prize&&x.status=='won'&&x.at<c.at);
+    set(at('claims/'+id+'/status'),!late&&valid(p.ticket,c.prize,called.slice(0,c.at))?'won':'rejected').catch(e=>{judged.delete(code+id);say(e.message)});
+  }
+}
+function valid(n,p,called){
   const t=ticket(n),done=a=>a.filter(v=>v).every(v=>called.includes(v));
   if(p==0)return t.flat().filter(v=>called.includes(v)).length>=5;
   return p==4?done(t.flat()):done(t[p-1]);
@@ -65,6 +77,7 @@ async function enter(host){
     if(host)await set(at('hostId'),uid);
     const snap=await get(at());
     if(!snap.exists())return say('No game with that code.');
+    if(!host&&ended(snap.val())){$('lobby').hidden=false;$('game').hidden=true;return say('This game has ended. Ask the host for a new code.')}
     const old=snap.val().players?.[uid];
     await set(at('players/'+uid),{name,ticket:old?.ticket||1+Math.floor(Math.random()*9999)});
     $('lobby').hidden=true;$('game').hidden=false;say('');
@@ -111,7 +124,7 @@ function announce(){
     announce();
   };
 }
-const STICKERS=[['😀',0],['👏',0],['😂',0],['🔥',50],['🎉',100],['😎',150],['🚀',200],['👑',300]];
+const STICKERS=[['😀',0],['👏',0],['😂',0],['🔥',50],['🎉',100],['😎',150],['🚀',200],['👑',300],['🍅',30],['⚔️',60]];
 const THEMES=[['Classic',0,'#8e1763'],['Gold',100,'linear-gradient(135deg,#8a6100,#ffd75e,#8a6100)'],['Diamond',300,'linear-gradient(135deg,#1565c0,#b3f0ff,#6a3fc4)']];
 const fun=document.createElement('div');$('mine').after(fun);
 const shown={};let shownCode,lastSent=0;
@@ -121,11 +134,27 @@ function float(text){
   document.body.append(e);
   e.animate([{transform:'translateY(0) scale(.5)'},{transform:'translateY(-40vh) scale(1.3) rotate(10deg)'},{transform:'translateY(-75vh) scale(1) rotate(-10deg)',opacity:0}],{duration:3000}).onfinish=()=>e.remove();
 }
+function fly(text,left,top,frames,ms){
+  const e=el('div',text);
+  e.style.cssText='position:fixed;z-index:8;pointer-events:none;white-space:nowrap;font-size:4rem;left:'+left+';top:'+top;
+  document.body.append(e);
+  e.animate(frames,{duration:ms,easing:'ease-in'}).onfinish=()=>e.remove();
+}
+const P='perspective(500px) ';
+function show(s,name){
+  if(s=='🍅'){
+    fly('🍅','40%','40%',[{transform:P+'translate3d(-40vw,50vh,-600px) rotate(0deg)'},{transform:P+'translate3d(0,-10vh,0) rotate(400deg)'},{transform:P+'translate3d(0,0,200px) rotate(720deg)'}],900);
+    setTimeout(()=>{fly('💥','30%','35%',[{transform:'scale(.3)'},{transform:'scale(3)',opacity:0}],900);fly('🍅 '+name,'25%','50%',[{transform:'scale(1.4,.5)'},{transform:'translateY(25vh) scale(.8,1.3)',opacity:0}],1800)},850);
+  }else if(s=='⚔️'){
+    for(const d of [-1,1])fly('🗡️','42%','40%',[0,1,2,3,4,5,6].map(i=>({transform:P+'translate3d('+d*(i%2?5:30)+'vw,'+(i%2?-6:6)+'vh,'+(i%2?120:-80)+'px) rotateY('+d*i*180+'deg) rotateZ('+d*i*60+'deg)'})),3000);
+    fly('⚔️ '+name,'25%','60%',[{transform:P+'rotateY(0deg)'},{transform:P+'rotateY(720deg)',opacity:0}],3000);
+  }else float(s+' '+name);
+}
 function reactions(){
   const first=shownCode!=code;shownCode=code;
   for(const [k,p] of Object.entries(room.players||{})){
     const t=p.react?.t||0,key=code+k;
-    if(!first&&t&&shown[key]!=t)float(p.react.e+' '+p.name);
+    if(!first&&t&&shown[key]!=t)show(p.react.e,p.name);
     shown[key]=t;
   }
 }
@@ -167,33 +196,31 @@ function draw(){
   if(!host&&me){
     const key='marks-'+code,marks=new Set(JSON.parse(localStorage.getItem(key)||'[]'));
     $('ticket').replaceChildren(...ticket(me.ticket).flat().map(v=>{
-      const b=el('button',v||'',marks.has(v)?'on':'');
-      if(v)b.onclick=()=>{marks.has(v)?marks.delete(v):marks.add(v);localStorage.setItem(key,JSON.stringify([...marks]));b.classList.toggle('on')};
+      const b=el('button',v||'',marks.has(v)&&called.includes(v)?'on':'');
+      if(v)b.onclick=()=>{if(!called.includes(v))return say(v+' is not called yet');say('');marks.has(v)?marks.delete(v):marks.add(v);localStorage.setItem(key,JSON.stringify([...marks]));b.classList.toggle('on')};
       return b;
     }));
     $('prizes').replaceChildren(...PRIZES.map((p,i)=>{
-      const b=el('button','Claim '+p);b.disabled=!!room.claims?.[uid+'_'+i];
-      b.onclick=()=>set(at('claims/'+uid+'_'+i),{uid,prize:i,status:'pending'}).catch(e=>say(e.message));
+      const b=el('button','Claim '+p);b.disabled=ended(room)||!!room.claims?.[uid+'_'+i]||Object.values(room.claims||{}).some(c=>c.prize==i&&c.status=='won'&&c.at<called.length);
+      b.onclick=()=>set(at('claims/'+uid+'_'+i),{uid,prize:i,status:'pending',at:called.length}).then(()=>say('')).catch(e=>say(e.message));
       return b;
     }));
   }
   $('claims').replaceChildren(...Object.entries(room.claims||{}).map(([id,c])=>{
     const p=room.players?.[c.uid];if(!p)return el('p','');
     const row=el('div',`${p.name}: ${PRIZES[c.prize]} (${c.status})`,'row');
-    if(host&&c.status=='pending'){
-      row.append(el('span',valid(p.ticket,c.prize)?'Ticket is correct':'Ticket is NOT complete'));
-      for(const s of ['won','rejected']){const b=el('button',s=='won'?'Accept':'Reject');b.onclick=()=>set(at('claims/'+id+'/status'),s);row.append(b)}
-    }
     return row;
   }));
   extras(me);
   reactions();
   announce();
+  setTimeout(judge);
 }
 
 function stopAuto(){clearInterval(timer);timer=null;$('auto').textContent='Auto call'}
 async function call(){
   if(busy)return;
+  if(ended(room))return stopAuto();
   const left=Array.from({length:90},(_,i)=>i+1).filter(n=>!called.includes(n));
   if(!left.length)return stopAuto();
   const n=left[Math.floor(Math.random()*left.length)];
