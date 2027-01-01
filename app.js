@@ -141,8 +141,14 @@ function fly(text,left,top,frames,ms){
   e.animate(frames,{duration:ms,easing:'ease-in'}).onfinish=()=>e.remove();
 }
 const P='perspective(500px) ';
+const CHAT=['I am going to win 😎','Tambola king 👑','Wait ✋','Good game 👍','Can we start?','பாடி சோடா 🥤','All the best 🍀','So close! 😅','Call fast ⏩'];
 function show(s,name){
-  if(s=='🍅'){
+  if(CHAT.includes(s)){
+    const e=el('div',name+': '+s);
+    e.style.cssText='position:fixed;z-index:8;pointer-events:none;left:8%;right:8%;top:35%;background:#8e1763;color:#fff;border:3px solid #ffc53d;border-radius:18px;padding:14px;text-align:center;font-size:1.4rem;font-weight:700';
+    document.body.append(e);
+    e.animate([{transform:P+'rotateX(90deg) scale(.5)'},{transform:P+'rotateX(0deg) scale(1.05)',offset:.2},{transform:'none',offset:.85},{transform:'translateY(-20vh)',opacity:0}],{duration:3000}).onfinish=()=>e.remove();
+  }else if(s=='🍅'){
     fly('🍅','40%','40%',[{transform:P+'translate3d(-40vw,50vh,-600px) rotate(0deg)'},{transform:P+'translate3d(0,-10vh,0) rotate(400deg)'},{transform:P+'translate3d(0,0,200px) rotate(720deg)'}],900);
     setTimeout(()=>{fly('💥','30%','35%',[{transform:'scale(.3)'},{transform:'scale(3)',opacity:0}],900);fly('🍅 '+name,'25%','50%',[{transform:'scale(1.4,.5)'},{transform:'translateY(25vh) scale(.8,1.3)',opacity:0}],1800)},850);
   }else if(s=='⚔️'){
@@ -196,7 +202,16 @@ function extras(me){
     d.onclick=()=>{const w=read('wallet2',{});if(day in w)return;w[day]=20;localStorage.setItem('wallet2',JSON.stringify(w));draw()};
     b.prepend(d);
   }
-  fun.replaceChildren(el('h3',host?'Stickers':'Stickers and tickets (your coins: '+coins+')'),a,b);
+  const chat=el('div','','row');
+  chat.append(...CHAT.map(m=>{
+    const x=el('button',m);
+    x.onclick=()=>{if(Date.now()-lastSent<3000)return;lastSent=Date.now();set(at('players/'+uid+'/react'),{e:m,t:lastSent}).catch(e=>say(e.message))};
+    return x;
+  }));
+  const top=Object.entries(room.players||{}).filter(([k])=>k!=room.hostId).map(([,p])=>p).sort((x,y)=>(y.coins||0)-(x.coins||0)).slice(0,10);
+  const board=el('div','');
+  board.append(el('h3','🏆 Leaderboard'),...(top.length?top.map((p,i)=>el('div',(['🥇','🥈','🥉'][i]||i+1+'.')+' '+p.name+' – '+(p.coins||0)+' coins')):[el('div','No players yet')]));
+  fun.replaceChildren(board,el('h3','Quick chat'),chat,el('h3',host?'Stickers':'Stickers and tickets (your coins: '+coins+')'),a,b);
 }
 let starting=null,startCode;
 const joined=()=>Object.entries(room.players||{}).filter(([k,p])=>k!=room.hostId&&p.online).length;
@@ -276,7 +291,7 @@ $('next').onclick=call;
 $('auto').onclick=()=>{if(timer)return stopAuto();$('auto').textContent='Pause';call();timer=setInterval(call,6000)};
 $('leave').onclick=()=>{stopAuto();clearTimeout(starting);starting=null;follow=false;offline();stopListening?.();$('game').hidden=true;$('lobby').hidden=false};
 
-document.querySelector('h1').textContent+=' v6';
+document.querySelector('h1').textContent+=' v7';
 const support=el('div',''),qrImg=el('img','');
 qrImg.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAUgAAAFICAAAAAAXfzjvAAAEDElEQVR42u3dy27bMBAFUKnI//+yusjOkDwPDpG0PnfX2pbjAxK4kETxvA6ZyB8EIEGCFJAgQYIUkCBBCkiQIEEKSJAgQQpIkCAFJEiQIAUkSJAgBeRvyVf0hrN54Ovl89ficZ+O9/TvY+h7n45jRJraIEEKSJAg9ciZHnUEPS77/1H/iz6X/Xu7v8eINLVBghSQIEFKrUdGvWp13Xe2H3Z75rX59xiRpjZIkAISJEg9cjbd85DR567i60akqQ1SQIIEKSD/rR6Z7Y+v/e/1/dnPRf3ViDS1QQpIkCBBys/0yF3Xr7vXo7v3X073SyMSJEiQAhIkSD3yfW9bTXa9THV9dvX+ytOINLVBCkiQIEHK1h65+3pwdl111PvOoK/u/j1GJEiQIAUkSJB6ZK6PPb1ePR/YXS9T/d6pdeBGpKkNEqSABAlSvmtS1I+69xdm+1f1Ovdqn6w+H/0yIk1tkCAFJEiQcpfxdTbV84jV85jjRTromUakqQ0SpIAECVLua1R1X5fVfW2ejrdrv8Pu+6q/24g0tUGCFJAgQX5YyvdHdvc9jJ7/mO111f0Oz+HjGZGmNkiQAhIkSPmuWVPnI6P7Dav3YXbXVWf3wZne98aIBAkSpIAECVKPfN8Dq9eXs/tad9fZrPbR7r7cRqSpDRKkgAQJ8sPT3hcxe79jtjdmX7+Gjvv0futsTG2QAhIkSJCSyjl1/Xi1b1avN1fv25x6rpARaWqDBCkgQYKUWo+s7l8Yfb57v+Tquu6j+Pe6rm1qgwQpIEGClNukr2tXrydHfbN6HnJqv5rp9TVGJEiQIAUkSJB6ZK93TZ83rN6XWN0Xcer8oxFpaoMEKSBBgtQjZ5JdX7Mr0XnNbk91f6SpDRKkgAQJUu5r0ur+2kfQs1b3sZ7aR2f6/k0j0tQGCVJAggSpRxY/UOxj2V622lerfTL6/+r3GZGmNkiQAhIkSD2yeaDFvhb1t+x5zWxv7PZQI9LUBglSQIIEKcdxFNbZdPtk9jjV/RSrzz3v/h3OR5raIEEKSJAg5b5WXbu/IOhr3XU4u58z7vmRpjZIAQkSJEh5m/HzkU+9rfv8yennAXXPlxqRpjZIkAISJEip9cinHpjtndXzhN3r4dnzh9XXPffH1AYJUkCCBClrPTLqdavP0+nub7O6HqfbX41IUxskSAEJEqQeuTfd68tT5zGr18u7+9oYkaY2SJACEiRIPXJvn+z2wCPZ+7I9dKo/GpGmNkiQAhIkSD2y1werWd2fJnvcc/PvMCJNbZAgBSRIkHrkbJ/L9sbqupjuecfoeFGvtM7G1AYJUkCCBCn3NeliYESCBCkgQYIEKSBBghSQIEGCFJAgQYIUkCBBCkiQIEEKSJAgQQpIkP9X/gJWb/OpqjieYwAAAABJRU5ErkJggg==';
 qrImg.alt='UPI QR code';qrImg.style.cssText='display:none;width:240px;max-width:100%;margin:10px auto';
